@@ -204,7 +204,6 @@ function updateControls() {
   $("practice").classList.toggle("stop", recording);
   $("demo").classList.toggle("stop", mode === "demo");
   $("free-mic").textContent = intent === "free" ? (mode === "request" ? "取消请求" : "关闭麦克风") : "自由开麦";
-  document.body.classList.toggle("spinning", ["demo","practice","count"].includes(mode));
   $("register").disabled = mode !== "idle";
   $("mic-status").textContent = stream ? "麦克风已开" : mode === "request" ? "等待授权" : "麦克风关闭";
   $("mic-status").classList.toggle("on", !!stream);

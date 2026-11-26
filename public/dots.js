@@ -11,6 +11,7 @@ class DotSpectrum {
   }
   start(sampleRate, fftSize, name) {
     this.reset();
+    soundMotion.configure(sampleRate, fftSize);
     const ceiling = Math.min(16000, sampleRate / 2);
     // A mel-spaced axis gives the lower octaves enough columns to see pitch changes.
     for (let i = 0; i < this.edges.length; i++) {
@@ -20,11 +21,13 @@ class DotSpectrum {
     $("dot-input").textContent = name;
   }
   reset() {
+    soundMotion.reset();
     this.level.fill(0); this.peak.fill(0); this.lastUpdate = null;
     $("dot-input").textContent = "等待音频";
     this.draw();
   }
   capture(spectrum, now) {
+    soundMotion.capture(spectrum, now);
     const elapsed = this.lastUpdate === null ? 1 : now - this.lastUpdate;
     const reduced = this.reducedMotion.matches;
     if (reduced && elapsed < .2) return;
