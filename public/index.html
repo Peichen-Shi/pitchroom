@@ -51,6 +51,11 @@
     </section>
     <figure class="dot-strip">
       <figcaption><b>频谱律动</b><span id="dot-input">等待音频</span></figcaption>
+      <div class="rhythm-scene" aria-hidden="true">
+        <div class="rhythm-bass"><i></i><i></i><i></i><i></i></div>
+        <div class="rhythm-mid"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="rhythm-treble"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
       <div class="dot-screen"><canvas id="dot-spectrum" role="img" aria-label="实时点阵音柱，从左到右由低频至高频，亮点高度表示频带强度"></canvas>
         <div class="dot-axis" aria-hidden="true"><span>低频</span><span>高频</span></div></div>
       <div class="band-keys" role="group" aria-label="背景响应频带">
@@ -58,6 +63,7 @@
         <div class="band-mid"><i aria-hidden="true"></i><b>中频</b><span>250 Hz–2 kHz</span></div>
         <div class="band-high"><i aria-hidden="true"></i><b>高频</b><span>2–12 kHz</span></div>
       </div>
+      <label class="motion-strength">动效幅度 <select id="motion-strength"><option value="soft">柔和</option><option value="full" selected>鲜明</option><option value="boost">强烈</option></select></label>
     </figure>
     <div class="notice" id="notice" role="alert" hidden></div>
     <div class="workspace">
@@ -94,7 +100,7 @@
   <dialog id="guide"><div class="dialog-head"><h2>使用指南</h2><button id="close-guide" aria-label="关闭使用指南">×</button></div>
     <ol><li><strong>选曲并听示范</strong><p>两声短提示后，钢琴奏出旋律，歌词随音符高亮。点阵音柱按频率从低到高排列，亮起的高度随该频带的声音强度变化。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
     <p class="listening-help"><strong>听整首录音</strong>　切到“听歌”，选曲后点播放。拖动进度条可以比较不同段落的频谱。点“冻结一帧”可细看观察台，音乐和点阵音柱会继续。</p>
-    <p class="listening-help"><strong>读懂背景</strong>　低频推动青绿色光晕，中频带动琥珀色光晕，高频让背景细纹逐渐变亮。点阵旁的三枚短条显示各频带平滑后的强弱。</p>
+    <p class="listening-help"><strong>读懂律动</strong>　低频重音让绿色圆环向外扩张，中频重音使琥珀色弧线摆动，高频短音会拨动右侧的青蓝细纹。延音让背景光晕缓缓展开。三条频带指示显示平滑后的能量，可用“动效幅度”调节画面的动作大小。</p>
     <p class="sample-credit">钢琴采样：<a href="https://github.com/Tonejs/audio/tree/master/salamander">Salamander Grand Piano · Alexander Holm</a>，按 <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> 授权，播放时按音符移调与释音。</p>
   </dialog>
 </body>

@@ -441,6 +441,34 @@ for (const button of document.querySelectorAll("[data-pick]")) {
   button.addEventListener("click", () => { if (button.dataset.pick !== songId) loadSong(button.dataset.pick); });
 }
 $("register").addEventListener("change", () => loadSong(songId));
+function setupMotionStrength() {
+  const select = $("motion-strength");
+  const gains = {soft: .42, full: 1, boost: 1.5};
+  const key = "pitchroom.motionStrength";
+  let choice = "full";
+  try {
+    const saved = localStorage.getItem(key);
+    if (Object.hasOwn(gains, saved)) choice = saved;
+  } catch { /* Storage can be unavailable for a local HTML file. */ }
+
+  const preference = matchMedia("(prefers-reduced-motion: reduce)");
+  const systemOption = new Option("随系统静止", "system");
+  systemOption.hidden = systemOption.disabled = true;
+  select.add(systemOption);
+  function applyChoice() {
+    select.disabled = preference.matches;
+    select.value = preference.matches ? "system" : choice;
+    document.documentElement.style.setProperty("--motion-gain", preference.matches ? 0 : gains[choice]);
+  }
+  select.addEventListener("change", () => {
+    choice = select.value;
+    applyChoice();
+    try { localStorage.setItem(key, choice); } catch { /* Keep the choice for this visit. */ }
+  });
+  preference.addEventListener("change", applyChoice);
+  applyChoice();
+}
+setupMotionStrength();
 $("help").addEventListener("click", () => $("guide").showModal());
 $("close-guide").addEventListener("click", () => $("guide").close());
 $("guide").addEventListener("click", e => {
