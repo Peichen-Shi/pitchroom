@@ -37,6 +37,7 @@
       </div>
       <div class="actions"><button class="primary" id="practice"><span class="mic-icon" aria-hidden="true"></span><span id="practice-label">开始跟唱</span></button>
         <button class="secondary" id="demo"><span class="play-icon" aria-hidden="true"></span><span id="demo-label">听示范</span></button>
+        <label class="register">音区 <select id="register"><option value="0">标准音区</option><option value="-12">低八度</option></select></label>
       </div>
     </section>
     <section id="listen" class="listen-room" aria-label="听歌播放器" hidden>
@@ -49,13 +50,26 @@
       <p id="track-state" role="status">已选《水仙花之死》</p>
       <audio id="track-audio" preload="none"></audio>
     </section>
+    <div class="notice" id="notice" role="alert" hidden></div>
+    <div class="workspace">
+      <section class="lab panel" id="signal-lab" aria-labelledby="lab-title">
+        <div class="lab-head"><div><div class="title-line"><span class="wave-icon" aria-hidden="true">∿</span><h2 id="lab-title">信号观察台</h2></div><p id="lab-source" role="status">等待输入 · 播放示范或打开麦克风</p></div>
+          <div class="lab-actions"><button id="free-mic">自由开麦</button><button id="freeze" aria-pressed="false" disabled>冻结一帧</button></div></div>
+        <div class="scopes"><figure><figcaption><b>时域波形</b><span>x[n] · 幅值</span></figcaption><canvas id="wave" role="img" aria-label="最近 24 毫秒内，声音幅值随时间变化的波形"></canvas></figure>
+          <figure><figcaption><b>幅度频谱</b><span>|X[k]| · dB</span></figcaption><canvas id="fft" role="img" aria-label="0 到 3 千赫的 FFT 幅度谱，虚线标出基频及谐波的预期位置"></canvas></figure></div>
+        <div class="lab-data"><label>FFT 点数 <select id="fft-size"><option>2048</option><option selected>4096</option><option>8192</option></select></label>
+          <span>采样率 <b id="fs">—</b></span><span>窗长 <b id="window-ms">—</b></span><span>频点间隔 <b id="bins">—</b></span><span class="voice-metric">基频 <b id="f0">—</b></span><span class="voice-metric">周期 <b id="period">—</b></span></div>
+        <p class="lab-note">持续哼一个音，观察波形重复的间隔 T₀。基频 f₀ = 1/T₀，虚线标出 f₀ 及其整数倍的位置。</p>
+        <p class="mix-note" hidden>波形显示左右声道的混合信号。频谱按两个声道的平均功率绘制，包含人声和伴奏。</p>
+      </section>
+      <section class="meter panel" aria-labelledby="meter-title"><div class="meter-top"><div class="title-line"><span class="meter-icon" aria-hidden="true">∿</span><h2 id="meter-title">实时音准</h2></div><span class="live" id="mic-status">麦克风关闭</span></div>
+        <canvas id="dial" role="img" aria-label="音准表，左侧偏低，右侧偏高"></canvas>
+        <div class="reading"><strong id="reading" role="status">等待跟唱</strong><span id="deviation">音高偏差 · 音分</span></div>
+        <div class="frequencies"><div><span>目标音</span><b id="target">C4</b><small id="target-hz">261.6 Hz</small></div><div><span>实唱音</span><b id="measured">—</b><small id="measured-hz">— Hz</small></div></div>
+      </section>
+    </div>
     <figure class="dot-strip">
       <figcaption><b>频谱律动</b><span id="dot-input">等待音频</span></figcaption>
-      <div class="rhythm-scene" aria-hidden="true">
-        <div class="rhythm-bass"><i></i><i></i><i></i><i></i></div>
-        <div class="rhythm-mid"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="rhythm-treble"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
       <div class="dot-screen"><canvas id="dot-spectrum" role="img" aria-label="实时点阵音柱，从左到右由低频至高频，亮点高度表示频带强度"></canvas>
         <div class="dot-axis" aria-hidden="true"><span>低频</span><span>高频</span></div></div>
       <div class="band-keys" role="group" aria-label="背景响应频带">
@@ -65,42 +79,19 @@
       </div>
       <label class="motion-strength">动效幅度 <select id="motion-strength"><option value="soft">柔和</option><option value="full" selected>鲜明</option><option value="boost">强烈</option></select></label>
     </figure>
-    <div class="notice" id="notice" role="alert" hidden></div>
-    <div class="workspace">
-      <section class="score panel" aria-labelledby="score-title">
-        <div class="section-heading"><div class="title-line"><span class="tracks-icon" aria-hidden="true"><i></i><i></i><i></i></span><h2 id="score-title">旋律轨迹</h2></div>
-          <div class="legend"><span><i class="target-key"></i>目标音</span><span><i class="voice-key"></i>你的声音</span></div>
-        </div>
-        <div class="chart"><canvas id="roll" role="img" aria-label="旋律轨迹，横轴为时间，纵轴为音高。音条为目标，绿色曲线为你的声音。"></canvas></div>
-        <div class="timeline"><span id="transport" role="status">准备就绪</span><span id="beats" class="beats" aria-label="四拍节拍指示"><i></i><i></i><i></i><i></i></span><span class="progress"><i id="progress"></i></span><span class="clock"><b id="time">00:00</b> / <span id="total">00:10</span></span></div>
-      </section>
-      <section class="meter panel" aria-labelledby="meter-title"><div class="meter-top"><div class="title-line"><span class="meter-icon" aria-hidden="true">∿</span><h2 id="meter-title">实时音准</h2></div><span class="live" id="mic-status">麦克风关闭</span></div>
-        <canvas id="dial" role="img" aria-label="音准表，左侧偏低，右侧偏高"></canvas>
-        <div class="reading"><strong id="reading" role="status">等待跟唱</strong><span id="deviation">音高偏差 · 音分</span></div>
-        <div class="frequencies"><div><span>目标音</span><b id="target">C4</b><small id="target-hz">261.6 Hz</small></div><div><span>实唱音</span><b id="measured">—</b><small id="measured-hz">— Hz</small></div></div>
-      </section>
-    </div>
-    <section class="lyrics panel" aria-labelledby="lyrics-title"><div class="lyrics-head"><div class="title-line"><span class="lyric-icon" aria-hidden="true">♫</span><h2 id="lyrics-title">跟唱乐谱</h2></div>
-      <div class="score-options">
-      <label class="register">音区 <select id="register"><option value="0">标准音区</option><option value="-12">低八度</option></select></label></div></div>
-      <div class="phrases" id="phrases"></div>
-    </section>
-    <section class="lab panel" id="signal-lab" aria-labelledby="lab-title">
-      <div class="lab-head"><div><div class="title-line"><span class="wave-icon" aria-hidden="true">∿</span><h2 id="lab-title">信号观察台</h2></div><p id="lab-source" role="status">等待输入 · 播放示范或打开麦克风</p></div>
-        <div class="lab-actions"><button id="free-mic">自由开麦</button><button id="freeze" aria-pressed="false" disabled>冻结一帧</button></div></div>
-      <div class="scopes"><figure><figcaption><b>时域波形</b><span>x[n] · 幅值</span></figcaption><canvas id="wave" role="img" aria-label="最近 24 毫秒内，声音幅值随时间变化的波形"></canvas></figure>
-        <figure><figcaption><b>幅度频谱</b><span>|X[k]| · dB</span></figcaption><canvas id="fft" role="img" aria-label="0 到 3 千赫的 FFT 幅度谱，虚线标出基频及谐波的预期位置"></canvas></figure></div>
-      <div class="lab-data"><label>FFT 点数 <select id="fft-size"><option>2048</option><option selected>4096</option><option>8192</option></select></label>
-        <span>采样率 <b id="fs">—</b></span><span>窗长 <b id="window-ms">—</b></span><span>频点间隔 <b id="bins">—</b></span><span class="voice-metric">基频 <b id="f0">—</b></span><span class="voice-metric">周期 <b id="period">—</b></span></div>
-      <p class="lab-note">持续哼一个音，观察波形重复的间隔 T₀。基频 f₀ = 1/T₀，虚线标出 f₀ 及其整数倍的位置。</p>
-      <p class="mix-note" hidden>波形显示左右声道的混合信号。频谱按两个声道的平均功率绘制，包含人声和伴奏。</p>
+    <section class="score panel" aria-labelledby="score-title">
+      <div class="section-heading"><div class="title-line"><span class="tracks-icon" aria-hidden="true"><i></i><i></i><i></i></span><h2 id="score-title">旋律轨迹</h2></div>
+        <div class="legend"><span><i class="target-key"></i>目标音</span><span><i class="voice-key"></i>你的声音</span></div>
+      </div>
+      <div class="chart"><canvas id="roll" role="img" aria-label="旋律轨迹，横轴为时间，纵轴为音高。音条为目标，绿色曲线为你的声音。"></canvas></div>
+      <div class="timeline"><span id="transport" role="status">准备就绪</span><span id="beats" class="beats" aria-label="四拍节拍指示"><i></i><i></i><i></i><i></i></span><span class="progress"><i id="progress"></i></span><span class="clock"><b id="time">00:00</b> / <span id="total">00:10</span></span></div>
     </section>
     <p class="hint"><span class="phones" aria-hidden="true">♬</span> 先听一遍旋律，再跟着音条唱。可戴耳机练习，麦克风声音仅在本机分析。</p>
   </main>
   <dialog id="guide"><div class="dialog-head"><h2>使用指南</h2><button id="close-guide" aria-label="关闭使用指南">×</button></div>
-    <ol><li><strong>选曲并听示范</strong><p>两声短提示后，钢琴奏出旋律，歌词随音符高亮。点阵音柱按频率从低到高排列，亮起的高度随该频带的声音强度变化。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
+    <ol><li><strong>选曲并听示范</strong><p>两声短提示后，钢琴奏出旋律，可以对照旋律轨迹中的音条。点阵音柱按频率从低到高排列，亮起的高度随该频带的声音强度变化。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
     <p class="listening-help"><strong>听整首录音</strong>　切到“听歌”，选曲后点播放。拖动进度条可以比较不同段落的频谱。点“冻结一帧”可细看观察台，音乐和点阵音柱会继续。</p>
-    <p class="listening-help"><strong>读懂律动</strong>　低频重音让绿色圆环向外扩张，中频重音使琥珀色弧线摆动，高频短音会拨动右侧的青蓝细纹。延音让背景光晕缓缓展开。三条频带指示显示平滑后的能量，可用“动效幅度”调节画面的动作大小。</p>
+    <p class="listening-help"><strong>读懂律动</strong>　低频重音让背景光晕扩张，中频重音推动暖色光晕，高频短音带动背景的细纹。三条频带指示显示平滑后的能量，可用“动效幅度”调节画面的动作大小。</p>
     <p class="sample-credit">钢琴采样：<a href="https://github.com/Tonejs/audio/tree/master/salamander">Salamander Grand Piano · Alexander Holm</a>，按 <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> 授权，播放时按音符移调与释音。</p>
   </dialog>
 </body>

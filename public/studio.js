@@ -32,7 +32,6 @@ function loadSong(id) {
   songId = id;
   active = -1;
   const song = library[id];
-  const phrases = song.phrases;
   document.body.dataset.song = id;
   for (const button of document.querySelectorAll("[data-pick]")) {
     button.setAttribute("aria-pressed", String(button.dataset.pick === id));
@@ -46,19 +45,12 @@ function loadSong(id) {
   $("key").textContent = song.key;
   beat = 60 / song.bpm;
   notes = []; pages = []; visiblePage = 0; scoreEnd = 0;
-  $("phrases").replaceChildren();
-  for (const [lineIndex, syllables] of phrases.entries()) {
+  for (const [lineIndex, syllables] of song.phrases.entries()) {
     if (lineIndex % 2 === 0) pages.push({start:scoreEnd, end:scoreEnd});
-    const row = document.createElement("div"); row.className = "phrase";
-    const caption = document.createElement("span"); caption.textContent = "第" + "一二三四五六"[lineIndex] + "句";
-    const letters = document.createElement("div"); letters.className = "letters";
-    row.append(caption, letters); $("phrases").append(row);
     for (const syllable of syllables) {
-      const token = document.createElement("span");
-      token.className = "letter"; token.textContent = syllable.label; letters.append(token);
       const start = scoreEnd, duration = syllable.beats * beat;
       scoreEnd += duration;
-      notes.push({letter:syllable.label, midi:syllable.midi, start, duration, end:scoreEnd, token, row, page:pages.length-1});
+      notes.push({letter:syllable.label, midi:syllable.midi, start, duration, end:scoreEnd, page:pages.length-1});
     }
     pages[pages.length-1].end = scoreEnd;
   }
@@ -183,12 +175,8 @@ function setMeter(label, detail = "音高偏差 · 音分", frequency = null, ce
   drawDial();
 }
 function setNote(index) {
-  if (active >= 0) { notes[active].token.classList.remove("current"); notes[active].row.classList.remove("sounding"); }
   active = index;
-  if (active >= 0) {
-    const note = notes[active]; note.token.classList.add("current"); note.row.classList.add("sounding");
-    visiblePage = note.page;
-  }
+  if (active >= 0) visiblePage = notes[active].page;
   const midi = notes[Math.max(0, active)].midi + register();
   $("target").textContent = noteName(midi);
   $("target-hz").textContent = toHz(midi).toFixed(1) + " Hz";
