@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-let songId = "abc", beat = 0, scoreEnd = 0, notes = [], pages = [], visiblePage = 0;
+let songId = "moon", beat = 0, scoreEnd = 0, notes = [], pages = [], visiblePage = 0;
 let scaleNotes = [], beatIndicator = -1, intent = null;
 const beatLights = [...$("beats").children];
 const voiceBuffers = new Map();
@@ -29,8 +29,7 @@ function loadSong(id) {
   songId = id;
   active = -1;
   const song = library[id];
-  const phrases = song.phrases.slice();
-  if (id === "abc" && $("version").value === "ap") phrases[1] = song.run;
+  const phrases = song.phrases;
   document.body.dataset.song = id;
   for (const button of document.querySelectorAll("[data-pick]")) {
     button.setAttribute("aria-pressed", String(button.dataset.pick === id));
@@ -42,7 +41,6 @@ function loadSong(id) {
   $("excerpt").textContent = song.excerpt;
   $("tempo").textContent = "♩ = " + song.bpm;
   $("key").textContent = song.key;
-  $("version-label").hidden = id !== "abc";
   beat = 60 / song.bpm;
   notes = []; pages = []; visiblePage = 0; scoreEnd = 0;
   $("phrases").replaceChildren();
@@ -272,12 +270,12 @@ function connectAnalysis(ctx, input, name) {
   detector = new VoicePitch(ctx.sampleRate, analyser.fftSize);
   lab.start(ctx, input, name);
 }
-async function letterDemo(ctx) {
-  const key = "abc-" + $("version").value + (register() ? "-low" : "-standard");
+async function moonVocal(ctx) {
+  const key = register() ? "moon-low" : "moon-standard";
   if (voiceBuffers.has(key)) return voiceBuffers.get(key);
   const url = window.PITCHROOM_VOICES?.[key] || "audio/" + key + ".wav";
   const response = await fetch(url);
-  if (!response.ok) throw new Error("字母示范音频未加载。");
+  if (!response.ok) throw new Error("唱词示范音频未加载。");
   const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
   voiceBuffers.set(key,buffer);
   return buffer;
@@ -310,7 +308,14 @@ function sampleAudio(t) {
 }
 function tick() {
   if (!context) return;
-  const t = context.currentTime - startTime;
+  let clock = context.currentTime;
+  if (mode === "demo") {
+    const stamp = context.getOutputTimestamp?.();
+    if (stamp?.performanceTime > 0) {
+      clock = Math.min(clock, stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000);
+    }
+  }
+  const t = clock - startTime;
   if (mode === "free") {
     if (t-previousSample >= .038) { sampleAudio(t); previousSample=t; }
   } else if (mode === "count" && t < 0) {
@@ -350,26 +355,32 @@ async function begin(kind) {
     if (kind === "demo") {
       await ready;
       if (id !== generation) return;
-      let letters = null;
-      if (songId === "abc") {
-        $("transport").textContent = "加载字母示范";
-        try { letters = await letterDemo(ctx); }
-        catch { if (id === generation) showNotice("字母音频暂不可用，本次使用旋律示范。"); }
+      let vocal = null;
+      if (songId === "moon") {
+        $("transport").textContent = "加载唱词示范";
+        try { vocal = await moonVocal(ctx); }
+        catch { if (id === generation) showNotice("唱词音频暂不可用，本次使用旋律示范。"); }
         if (id !== generation) return;
       }
       source = ctx.createGain(); source.connect(ctx.destination);
       connectAnalysis(ctx,source,"示范声");
-      startTime = ctx.currentTime + .06;
-      if (letters) {
+      // Two audible cues open the output path before the short pickup. The first
+      // downbeat remains exactly half a beat after the moon song's opening note.
+      const cueAt = ctx.currentTime + Math.max(.12, ctx.baseLatency || 0);
+      startTime = cueAt + (2 - (library[songId].pickup || 0)) * beat;
+      tone(ctx, cueAt, .105, 760, .13, "sine");
+      tone(ctx, cueAt + beat, .085, 620, .11, "sine");
+      $("transport").textContent = "示范预备 · 两声提示";
+      if (vocal) {
         const player = ctx.createBufferSource();
-        player.buffer = letters; player.connect(source); player.start(startTime);
+        player.buffer = vocal; player.connect(source); player.start(startTime);
       } else {
         for (const n of notes) {
           const sustain = songId === "moon" ? .98 : .93;
           tone(ctx, startTime + n.start, n.duration*sustain, toHz(n.midi + register()), .24, "sine", true, source);
         }
       }
-      setMeter(letters ? "字母示范" : "旋律示范", "跟随音条，听每个音的高低");
+      setMeter(vocal ? "唱词示范" : "旋律示范", "两声提示后，跟随音条听示范");
     } else {
       $("transport").textContent = "等待麦克风授权";
       setMeter("等待授权", "请允许浏览器使用麦克风");
@@ -411,7 +422,6 @@ $("free-mic").addEventListener("click", () => begin("free"));
 for (const button of document.querySelectorAll("[data-pick]")) {
   button.addEventListener("click", () => { if (button.dataset.pick !== songId) loadSong(button.dataset.pick); });
 }
-$("version").addEventListener("change", () => loadSong("abc"));
 $("register").addEventListener("change", () => loadSong(songId));
 $("help").addEventListener("click", () => $("guide").showModal());
 $("close-guide").addEventListener("click", () => $("guide").close());
@@ -423,4 +433,4 @@ $("guide").addEventListener("click", e => {
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode !== "idle") finish(); });
 window.addEventListener("pagehide", () => { if (mode !== "idle") finish(); });
 new ResizeObserver(() => { drawRoll(); drawDial(); lab.draw(); }).observe($("score-title").closest("main"));
-loadSong("abc");
+loadSong(songId);

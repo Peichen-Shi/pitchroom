@@ -9,12 +9,6 @@ function phrase(text, pitches, beats = evenPhrase) {
   return [...text].map((label, i) => ({label, midi: pitches[i], beats: beats[i]}));
 }
 const library = {
-  abc: {
-    title: "字母歌", english: "The Alphabet Song", key: "C 大调", bpm: 96,
-    excerpt: "前两句", cover: "THE ALPHABET SONG",
-    phrases: [phrase("ABCDEFG", opening), phrase("HIJKLMN", descending)],
-    run: phrase("HIJKLMNOP", [65,65,64,64,62,62,62,62,60], [1,1,1,1,.5,.5,.5,.5,2])
-  },
   star: {
     title: "小星星", english: "Twinkle, Twinkle, Little Star", key: "C 大调", bpm: 104,
     excerpt: "六句旋律", cover: "TWINKLE, TWINKLE",

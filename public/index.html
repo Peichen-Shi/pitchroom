@@ -11,23 +11,22 @@
   <script defer src="lab.js"></script>
   <script defer src="studio.js"></script>
 </head>
-<body data-song="abc">
+<body data-song="moon">
   <header class="top"><div class="top-inner">
     <div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Pitchroom</b><span class="brand-cn">音准练习室</span></div>
     <nav class="top-nav" aria-label="页面工具"><a href="#signal-lab">信号观察台</a><button class="help" id="help"><span aria-hidden="true">?</span> 使用指南</button></nav>
   </div></header>
   <main>
     <nav class="shelf" aria-label="练习曲目">
-      <button data-pick="abc" aria-pressed="true"><i class="art-mini abc-mini" aria-hidden="true">Aa</i><span><b>字母歌</b><small>英文儿歌</small></span><i class="selected-mark" aria-hidden="true"></i></button>
+      <button data-pick="moon" aria-pressed="true"><i class="art-mini moon-mini" aria-hidden="true">☾</i><span><b>月亮代表我的心</b><small>抒情歌曲</small></span><i class="selected-mark" aria-hidden="true"></i></button>
       <button data-pick="star" aria-pressed="false"><i class="art-mini star-mini" aria-hidden="true">✦</i><span><b>小星星</b><small>童谣</small></span><i class="selected-mark" aria-hidden="true"></i></button>
-      <button data-pick="moon" aria-pressed="false"><i class="art-mini moon-mini" aria-hidden="true">☾</i><span><b>月亮代表我的心</b><small>抒情歌曲</small></span><i class="selected-mark" aria-hidden="true"></i></button>
     </nav>
     <section class="song" aria-labelledby="title">
-      <div class="album" aria-hidden="true"><div class="record"></div><div class="sleeve"><div class="staff"></div><span class="aa">A</span><span class="bb">B</span><span class="cc">C</span><div class="celestial"></div><div class="cover-foot" id="cover-foot">THE ALPHABET SONG</div></div></div>
+      <div class="album" aria-hidden="true"><div class="record"></div><div class="sleeve"><div class="staff"></div><div class="celestial"></div><div class="cover-foot" id="cover-foot">THE MOON REPRESENTS MY HEART</div></div></div>
       <div class="song-info">
-        <div class="song-meta"><span class="mini-record" aria-hidden="true"></span> 跟唱练习 <span class="sep">/</span> <span id="excerpt">前两句</span></div>
-        <h1 id="title">字母歌</h1><p class="english" lang="en">The Alphabet Song</p>
-        <div class="spec"><span id="tempo">♩ = 96</span><i></i><span id="key">C 大调</span><i></i><span id="duration">10 秒</span></div>
+        <div class="song-meta"><span class="mini-record" aria-hidden="true"></span> 跟唱练习 <span class="sep">/</span> <span id="excerpt">主歌首句</span></div>
+        <h1 id="title">月亮代表我的心</h1><p class="english" lang="en">The Moon Represents My Heart</p>
+        <div class="spec"><span id="tempo">♩ = 76</span><i></i><span id="key">C 大调</span><i></i><span id="duration">5.9 秒</span></div>
       </div>
       <div class="actions"><button class="primary" id="practice"><span class="mic-icon" aria-hidden="true"></span><span id="practice-label">开始跟唱</span></button>
         <button class="secondary" id="demo"><span class="play-icon" aria-hidden="true"></span><span id="demo-label">听示范</span></button>
@@ -49,7 +48,7 @@
       </section>
     </div>
     <section class="lyrics panel" aria-labelledby="lyrics-title"><div class="lyrics-head"><div class="title-line"><span class="lyric-icon" aria-hidden="true">♫</span><h2 id="lyrics-title">跟唱乐谱</h2></div>
-      <div class="score-options"><label class="register" id="version-label">分句 <select id="version"><option value="an">A–N 均分版</option><option value="ap">A–P 连唱版</option></select></label>
+      <div class="score-options">
       <label class="register">音区 <select id="register"><option value="0">标准音区</option><option value="-12">低八度</option></select></label></div></div>
       <div class="phrases" id="phrases"></div>
     </section>
@@ -65,7 +64,7 @@
     <p class="hint"><span class="phones" aria-hidden="true">♬</span> 先听一遍旋律，再跟着音条唱。可戴耳机练习，麦克风声音仅在本机分析。</p>
   </main>
   <dialog id="guide"><div class="dialog-head"><h2>使用指南</h2><button id="close-guide" aria-label="关闭使用指南">×</button></div>
-    <ol><li><strong>选曲并听示范</strong><p>字母歌默认第二句唱到 N，可在跟唱乐谱切换分句。小星星与它共享开头旋律。月亮代表我的心练习主歌的弱起和附点节奏。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
+    <ol><li><strong>选曲并听示范</strong><p>两声短提示后开始播放。《月亮代表我的心》用合成中文唱词示范主歌的弱起和附点节奏，《小星星》用乐音演示六句旋律。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
   </dialog>
 </body>
 </html>
