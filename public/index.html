@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f2">
+  <title>字母歌 · Pitchroom 音准练习室</title>
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="pitch.js"></script>
+  <script defer src="studio.js"></script>
+</head>
+<body>
+  <header class="top"><div class="top-inner">
+    <div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Pitchroom</b><span class="brand-cn">音准练习室</span></div>
+    <button class="help" id="help"><span aria-hidden="true">?</span> 使用指南</button>
+  </div></header>
+  <main>
+    <section class="song" aria-labelledby="title">
+      <div class="album" aria-hidden="true"><div class="record"></div><div class="sleeve"><div class="staff"></div><span class="aa">A</span><span class="bb">B</span><span class="cc">C</span><div class="cover-foot">THE ALPHABET SONG</div></div></div>
+      <div class="song-info">
+        <div class="song-meta"><span class="mini-record" aria-hidden="true"></span> 单曲练习 <span class="sep">/</span> A–P</div>
+        <h1 id="title">字母歌</h1><p class="english" lang="en">The Alphabet Song</p>
+        <div class="spec"><span>♩ = 96</span><i></i><span>C 大调</span><i></i><span>前两句 · 10 秒</span></div>
+      </div>
+      <div class="actions"><button class="primary" id="practice"><span class="mic-icon" aria-hidden="true"></span><span id="practice-label">开始跟唱</span></button>
+        <button class="secondary" id="demo"><span class="play-icon" aria-hidden="true"></span><span id="demo-label">听示范</span></button>
+      </div>
+    </section>
+    <div class="notice" id="notice" role="alert" hidden></div>
+    <div class="workspace">
+      <section class="score panel" aria-labelledby="score-title">
+        <div class="section-heading"><div class="title-line"><span class="tracks-icon" aria-hidden="true"><i></i><i></i><i></i></span><h2 id="score-title">旋律轨迹</h2></div>
+          <div class="legend"><span><i class="target-key"></i>目标音</span><span><i class="voice-key"></i>你的声音</span></div>
+        </div>
+        <div class="chart"><canvas id="roll" role="img" aria-label="字母歌钢琴卷帘图，横轴为时间，纵轴为音高。珊瑚色音条为目标，青绿色曲线为你的声音。"></canvas></div>
+        <div class="timeline"><span id="transport" role="status">准备就绪</span><span class="progress"><i id="progress"></i></span><span class="clock"><b id="time">00:00</b> / 00:10</span></div>
+      </section>
+      <section class="meter panel" aria-labelledby="meter-title"><div class="meter-top"><div class="title-line"><span class="meter-icon" aria-hidden="true">∿</span><h2 id="meter-title">实时音准</h2></div><span class="live" id="mic-status">麦克风关闭</span></div>
+        <canvas id="dial" role="img" aria-label="音准表，左侧偏低，右侧偏高"></canvas>
+        <div class="reading"><strong id="reading" role="status">等待跟唱</strong><span id="deviation">音高偏差 · 音分</span></div>
+        <div class="frequencies"><div><span>目标音</span><b id="target">C4</b><small id="target-hz">261.6 Hz</small></div><div><span>实唱音</span><b id="measured">—</b><small id="measured-hz">— Hz</small></div></div>
+      </section>
+    </div>
+    <section class="lyrics panel" aria-labelledby="lyrics-title"><div class="lyrics-head"><div class="title-line"><span class="lyric-icon" aria-hidden="true">♫</span><h2 id="lyrics-title">跟唱乐谱</h2></div>
+      <label class="register">音区 <select id="register"><option value="0">标准音区 · C4 起</option><option value="-12">低八度 · C3 起</option></select></label></div>
+      <div class="phrases"><div class="phrase"><span>第一句</span><div id="first" class="letters"></div></div><div class="phrase"><span>第二句</span><div id="second" class="letters"></div></div></div>
+    </section>
+    <p class="hint"><span class="phones" aria-hidden="true">♬</span> 先听一遍旋律，再跟着音条唱。可戴耳机练习，麦克风声音仅在本机分析。</p>
+  </main>
+  <dialog id="guide"><div class="dialog-head"><h2>使用指南</h2><button id="close-guide" aria-label="关闭使用指南">×</button></div>
+    <ol><li><strong>听示范</strong><p>听一遍 A 到 P 的旋律。音条越高，表示这个字母要唱得越高。</p></li><li><strong>选音区，开始跟唱</strong><p>如果标准音区偏高，先切换到低八度。允许麦克风后，听起始音和四拍预备，再跟随游标唱。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。停顿和换气时，曲线留空。</p></li></ol>
+  </dialog>
+</body>
+</html>
