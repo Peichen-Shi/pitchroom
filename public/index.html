@@ -4,23 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f7f2">
-  <title>字母歌 · Pitchroom 音准练习室</title>
+  <title>Pitchroom · 音准练习室</title>
   <link rel="stylesheet" href="studio.css">
   <script defer src="pitch.js"></script>
+  <script defer src="songs.js"></script>
+  <script defer src="lab.js"></script>
   <script defer src="studio.js"></script>
 </head>
-<body>
+<body data-song="abc">
   <header class="top"><div class="top-inner">
     <div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Pitchroom</b><span class="brand-cn">音准练习室</span></div>
-    <button class="help" id="help"><span aria-hidden="true">?</span> 使用指南</button>
+    <nav class="top-nav" aria-label="页面工具"><a href="#signal-lab">信号观察台</a><button class="help" id="help"><span aria-hidden="true">?</span> 使用指南</button></nav>
   </div></header>
   <main>
+    <nav class="shelf" aria-label="练习曲目">
+      <button data-pick="abc" aria-pressed="true"><i class="art-mini abc-mini" aria-hidden="true">Aa</i><span><b>字母歌</b><small>英文儿歌</small></span><i class="selected-mark" aria-hidden="true"></i></button>
+      <button data-pick="star" aria-pressed="false"><i class="art-mini star-mini" aria-hidden="true">✦</i><span><b>小星星</b><small>童谣</small></span><i class="selected-mark" aria-hidden="true"></i></button>
+      <button data-pick="moon" aria-pressed="false"><i class="art-mini moon-mini" aria-hidden="true">☾</i><span><b>月亮代表我的心</b><small>抒情歌曲</small></span><i class="selected-mark" aria-hidden="true"></i></button>
+    </nav>
     <section class="song" aria-labelledby="title">
-      <div class="album" aria-hidden="true"><div class="record"></div><div class="sleeve"><div class="staff"></div><span class="aa">A</span><span class="bb">B</span><span class="cc">C</span><div class="cover-foot">THE ALPHABET SONG</div></div></div>
+      <div class="album" aria-hidden="true"><div class="record"></div><div class="sleeve"><div class="staff"></div><span class="aa">A</span><span class="bb">B</span><span class="cc">C</span><div class="celestial"></div><div class="cover-foot" id="cover-foot">THE ALPHABET SONG</div></div></div>
       <div class="song-info">
-        <div class="song-meta"><span class="mini-record" aria-hidden="true"></span> 单曲练习 <span class="sep">/</span> A–P</div>
+        <div class="song-meta"><span class="mini-record" aria-hidden="true"></span> 跟唱练习 <span class="sep">/</span> <span id="excerpt">前两句</span></div>
         <h1 id="title">字母歌</h1><p class="english" lang="en">The Alphabet Song</p>
-        <div class="spec"><span>♩ = 96</span><i></i><span>C 大调</span><i></i><span>前两句 · 10 秒</span></div>
+        <div class="spec"><span id="tempo">♩ = 96</span><i></i><span id="key">C 大调</span><i></i><span id="duration">10 秒</span></div>
       </div>
       <div class="actions"><button class="primary" id="practice"><span class="mic-icon" aria-hidden="true"></span><span id="practice-label">开始跟唱</span></button>
         <button class="secondary" id="demo"><span class="play-icon" aria-hidden="true"></span><span id="demo-label">听示范</span></button>
@@ -32,8 +39,8 @@
         <div class="section-heading"><div class="title-line"><span class="tracks-icon" aria-hidden="true"><i></i><i></i><i></i></span><h2 id="score-title">旋律轨迹</h2></div>
           <div class="legend"><span><i class="target-key"></i>目标音</span><span><i class="voice-key"></i>你的声音</span></div>
         </div>
-        <div class="chart"><canvas id="roll" role="img" aria-label="字母歌钢琴卷帘图，横轴为时间，纵轴为音高。珊瑚色音条为目标，青绿色曲线为你的声音。"></canvas></div>
-        <div class="timeline"><span id="transport" role="status">准备就绪</span><span class="progress"><i id="progress"></i></span><span class="clock"><b id="time">00:00</b> / 00:10</span></div>
+        <div class="chart"><canvas id="roll" role="img" aria-label="旋律轨迹，横轴为时间，纵轴为音高。音条为目标，绿色曲线为你的声音。"></canvas></div>
+        <div class="timeline"><span id="transport" role="status">准备就绪</span><span id="beats" class="beats" aria-label="四拍节拍指示"><i></i><i></i><i></i><i></i></span><span class="progress"><i id="progress"></i></span><span class="clock"><b id="time">00:00</b> / <span id="total">00:10</span></span></div>
       </section>
       <section class="meter panel" aria-labelledby="meter-title"><div class="meter-top"><div class="title-line"><span class="meter-icon" aria-hidden="true">∿</span><h2 id="meter-title">实时音准</h2></div><span class="live" id="mic-status">麦克风关闭</span></div>
         <canvas id="dial" role="img" aria-label="音准表，左侧偏低，右侧偏高"></canvas>
@@ -42,13 +49,23 @@
       </section>
     </div>
     <section class="lyrics panel" aria-labelledby="lyrics-title"><div class="lyrics-head"><div class="title-line"><span class="lyric-icon" aria-hidden="true">♫</span><h2 id="lyrics-title">跟唱乐谱</h2></div>
-      <label class="register">音区 <select id="register"><option value="0">标准音区 · C4 起</option><option value="-12">低八度 · C3 起</option></select></label></div>
-      <div class="phrases"><div class="phrase"><span>第一句</span><div id="first" class="letters"></div></div><div class="phrase"><span>第二句</span><div id="second" class="letters"></div></div></div>
+      <div class="score-options"><label class="register" id="version-label">分句 <select id="version"><option value="an">A–N 均分版</option><option value="ap">A–P 连唱版</option></select></label>
+      <label class="register">音区 <select id="register"><option value="0">标准音区</option><option value="-12">低八度</option></select></label></div></div>
+      <div class="phrases" id="phrases"></div>
+    </section>
+    <section class="lab panel" id="signal-lab" aria-labelledby="lab-title">
+      <div class="lab-head"><div><div class="title-line"><span class="wave-icon" aria-hidden="true">∿</span><h2 id="lab-title">信号观察台</h2></div><p id="lab-source" role="status">等待输入 · 播放示范或打开麦克风</p></div>
+        <div class="lab-actions"><button id="free-mic">自由开麦</button><button id="freeze" aria-pressed="false" disabled>冻结一帧</button></div></div>
+      <div class="scopes"><figure><figcaption><b>时域波形</b><span>x[n] · 幅值</span></figcaption><canvas id="wave" role="img" aria-label="最近 24 毫秒内，声音幅值随时间变化的波形"></canvas></figure>
+        <figure><figcaption><b>幅度频谱</b><span>|X[k]| · dB</span></figcaption><canvas id="fft" role="img" aria-label="0 到 3 千赫的 FFT 幅度谱，虚线标出基频及谐波的预期位置"></canvas></figure></div>
+      <div class="lab-data"><label>FFT 点数 <select id="fft-size"><option>2048</option><option selected>4096</option><option>8192</option></select></label>
+        <span>采样率 <b id="fs">—</b></span><span>窗长 <b id="window-ms">—</b></span><span>频点间隔 <b id="bins">—</b></span><span>基频 <b id="f0">—</b></span><span>周期 <b id="period">—</b></span></div>
+      <p class="lab-note">持续哼一个音，观察波形重复的间隔 T₀。基频 f₀ = 1/T₀，虚线标出 f₀ 及其整数倍的位置。</p>
     </section>
     <p class="hint"><span class="phones" aria-hidden="true">♬</span> 先听一遍旋律，再跟着音条唱。可戴耳机练习，麦克风声音仅在本机分析。</p>
   </main>
   <dialog id="guide"><div class="dialog-head"><h2>使用指南</h2><button id="close-guide" aria-label="关闭使用指南">×</button></div>
-    <ol><li><strong>听示范</strong><p>听一遍 A 到 P 的旋律。音条越高，表示这个字母要唱得越高。</p></li><li><strong>选音区，开始跟唱</strong><p>如果标准音区偏高，先切换到低八度。允许麦克风后，听起始音和四拍预备，再跟随游标唱。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。停顿和换气时，曲线留空。</p></li></ol>
+    <ol><li><strong>选曲并听示范</strong><p>字母歌默认第二句唱到 N，可在跟唱乐谱切换分句。小星星与它共享开头旋律。月亮代表我的心练习主歌的弱起和附点节奏。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
   </dialog>
 </body>
 </html>

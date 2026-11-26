@@ -1,25 +1,10 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const beat = 60 / 96;
-const song = [
-  ["A", 60, 1], ["B", 60, 1], ["C", 67, 1], ["D", 67, 1],
-  ["E", 69, 1], ["F", 69, 1], ["G", 67, 2],
-  ["H", 65, 1], ["I", 65, 1], ["J", 64, 1], ["K", 64, 1],
-  ["L", 62, .5], ["M", 62, .5], ["N", 62, .5], ["O", 62, .5], ["P", 60, 2]
-];
-let scoreEnd = 0;
-const notes = song.map(([letter, midi, beats], i) => {
-  const note = {letter, midi, start: scoreEnd, duration: beats * beat};
-  scoreEnd += note.duration;
-  note.end = scoreEnd;
-  const token = document.createElement("span");
-  token.className = "letter";
-  token.textContent = letter;
-  $(i < 7 ? "first" : "second").append(token);
-  note.token = token;
-  return note;
-});
+let songId = "abc", beat = 0, scoreEnd = 0, notes = [], pages = [], visiblePage = 0;
+let scaleNotes = [], beatIndicator = -1, intent = null;
+const beatLights = [...$("beats").children];
+const voiceBuffers = new Map();
 const toHz = midi => 440 * 2 ** ((midi - 69) / 12);
 const toMidi = hz => 69 + 12 * Math.log2(hz / 440);
 function noteName(midi) {
@@ -34,6 +19,56 @@ let mode = "idle", active = -1, cursor = 0, hasCursor = false;
 let generation = 0, context = null, stream = null, source = null, analyser = null;
 let frame, spectrum, detector, raf = 0, startTime = 0, previousSample = -1;
 let trace = [], centsNow = null, errors = [];
+const lab = new SignalLab();
+function clockLabel(seconds) {
+  const whole = Math.floor(seconds + .0001);
+  return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
+}
+function loadSong(id) {
+  if (mode !== "idle") finish();
+  songId = id;
+  active = -1;
+  const song = library[id];
+  const phrases = song.phrases.slice();
+  if (id === "abc" && $("version").value === "ap") phrases[1] = song.run;
+  document.body.dataset.song = id;
+  for (const button of document.querySelectorAll("[data-pick]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.pick === id));
+  }
+  $("title").textContent = song.title;
+  document.title = song.title + " · Pitchroom 音准练习室";
+  document.querySelector(".english").textContent = song.english;
+  $("cover-foot").textContent = song.cover;
+  $("excerpt").textContent = song.excerpt;
+  $("tempo").textContent = "♩ = " + song.bpm;
+  $("key").textContent = song.key;
+  $("version-label").hidden = id !== "abc";
+  beat = 60 / song.bpm;
+  notes = []; pages = []; visiblePage = 0; scoreEnd = 0;
+  $("phrases").replaceChildren();
+  for (const [lineIndex, syllables] of phrases.entries()) {
+    if (lineIndex % 2 === 0) pages.push({start:scoreEnd, end:scoreEnd});
+    const row = document.createElement("div"); row.className = "phrase";
+    const caption = document.createElement("span"); caption.textContent = "第" + "一二三四五六"[lineIndex] + "句";
+    const letters = document.createElement("div"); letters.className = "letters";
+    row.append(caption, letters); $("phrases").append(row);
+    for (const syllable of syllables) {
+      const token = document.createElement("span");
+      token.className = "letter"; token.textContent = syllable.label; letters.append(token);
+      const start = scoreEnd, duration = syllable.beats * beat;
+      scoreEnd += duration;
+      notes.push({letter:syllable.label, midi:syllable.midi, start, duration, end:scoreEnd, token, row, page:pages.length-1});
+    }
+    pages[pages.length-1].end = scoreEnd;
+  }
+  scaleNotes = [...new Set(notes.map(n => n.midi))].sort((a,b) => a-b);
+  $("duration").textContent = (Math.round(scoreEnd*10)/10) + " 秒";
+  $("total").textContent = clockLabel(Math.round(scoreEnd));
+  $("register").options[0].textContent = "标准 · " + noteName(notes[0].midi) + " 起";
+  $("register").options[1].textContent = "低八度 · " + noteName(notes[0].midi-12) + " 起";
+  reset(); lab.clear(); setMeter("等待跟唱"); updateControls();
+  $("transport").textContent = "准备就绪";
+}
 
 function surface(canvas) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -59,29 +94,39 @@ function drawRoll() {
   if (width < 50) return;
   const left = 27, right = width - 5, top = 7, bottom = height - 28;
   const shift = register();
-  const x = t => left + (right - left) * t / scoreEnd;
-  const y = midi => bottom - ((midi - shift - 59) / 11) * (bottom - top);
+  const page = pages[visiblePage];
+  if (!page) return;
+  const x = t => left + (right-left) * (t-page.start) / (page.end-page.start);
+  const low = scaleNotes[0] - 1, high = scaleNotes.at(-1) + 1;
+  const y = midi => bottom - ((midi - shift - low) / (high-low)) * (bottom - top);
   ctx.font = "11px Consolas, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-  for (const midi of [60,62,64,65,67,69]) {
-    const yy = y(midi);
+  for (const midi of scaleNotes) {
+    const yy = y(midi + shift);
     ctx.fillStyle = "#52675b"; ctx.fillText(noteName(midi + shift), 0, yy);
     line(ctx, left, yy, right, yy, "#dde2d7");
   }
-  for (let b = 0; b <= 16; b++) {
-    const xx = x(b * beat);
+  const pickup = library[songId].pickup || 0;
+  for (let b = Math.ceil(page.start/beat-pickup-.00001); (b+pickup)*beat <= page.end+.00001; b++) {
+    const xx = x((b+pickup) * beat);
     ctx.setLineDash(b % 4 ? [2, 5] : []);
     line(ctx, xx, top, xx, bottom, b === 8 ? "#aab9a8" : "#e0e5d9");
     ctx.setLineDash([]);
   }
   ctx.font = "11px Consolas, monospace";
-  for (const t of [0,2.5,5,7.5,10]) {
-    ctx.textAlign = t === 10 ? "right" : (t === 0 ? "left" : "center");
-    ctx.fillStyle = "#607064"; ctx.fillText(t + "s", x(t), height - 12);
+  for (let k=0;k<=4;k++) {
+    const t=page.start+(page.end-page.start)*k/4;
+    ctx.textAlign = k===4 ? "right" : (k===0 ? "left" : "center");
+    ctx.fillStyle = "#607064"; ctx.fillText((Math.round(t*10)/10) + "s", x(t), height - 12);
   }
   notes.forEach((note, i) => {
+    if (note.page !== visiblePage) return;
     const yy = y(note.midi + shift), xx = x(note.start) + 1;
     const w = Math.max(2, x(note.end) - xx - 2);
-    rounded(ctx, xx, yy - 5, w, 10, 3, i === active ? "#b34a30" : "#e8a28c");
+    rounded(ctx, xx, yy - 5, w, 10, 3, "#e8a28c");
+    if (i === active && hasCursor) {
+      const filled = w * clamp((cursor-note.start)/note.duration,0,1);
+      if (filled > 0) rounded(ctx, xx, yy-5, filled, 10, 3, "#ad432a");
+    }
     if (w > 10) {
       ctx.textAlign = "center"; ctx.fillStyle = "#64564b"; ctx.font = "bold 11px Georgia, serif";
       ctx.fillText(note.letter, xx + w / 2, yy - 13);
@@ -89,6 +134,7 @@ function drawRoll() {
   });
   let last = null;
   for (const sample of trace) {
+    if (sample.time<page.start || sample.time>page.end) continue;
     if (sample.midi === null) { last = null; continue; }
     const xx = x(sample.time), rawY = y(sample.midi), yy = clamp(rawY, top, bottom);
     if (last) line(ctx, last.x, last.y, xx, yy, "#237a65", 2.4);
@@ -136,9 +182,12 @@ function setMeter(label, detail = "音高偏差 · 音分", frequency = null, ce
   drawDial();
 }
 function setNote(index) {
-  if (active >= 0) notes[active].token.classList.remove("current");
+  if (active >= 0) { notes[active].token.classList.remove("current"); notes[active].row.classList.remove("sounding"); }
   active = index;
-  if (active >= 0) notes[active].token.classList.add("current");
+  if (active >= 0) {
+    const note = notes[active]; note.token.classList.add("current"); note.row.classList.add("sounding");
+    visiblePage = note.page;
+  }
   const midi = notes[Math.max(0, active)].midi + register();
   $("target").textContent = noteName(midi);
   $("target-hz").textContent = toHz(midi).toFixed(1) + " Hz";
@@ -148,18 +197,25 @@ function showNotice(message) {
   $("notice").hidden = !message;
 }
 function updateControls() {
-  const recording = ["request", "count", "practice"].includes(mode);
+  const recording = intent === "practice";
   $("practice-label").textContent = recording ? (mode === "request" ? "取消请求" : "停止跟唱") : "开始跟唱";
   $("demo-label").textContent = mode === "demo" ? "停止示范" : "听示范";
   $("practice").classList.toggle("stop", recording);
   $("demo").classList.toggle("stop", mode === "demo");
+  $("free-mic").textContent = intent === "free" ? (mode === "request" ? "取消请求" : "关闭麦克风") : "自由开麦";
+  document.body.classList.toggle("spinning", ["demo","practice","count"].includes(mode));
   $("register").disabled = mode !== "idle";
   $("mic-status").textContent = stream ? "麦克风已开" : mode === "request" ? "等待授权" : "麦克风关闭";
   $("mic-status").classList.toggle("on", !!stream);
 }
 function updateProgress() {
   $("progress").style.width = (100 * cursor / scoreEnd) + "%";
-  $("time").textContent = "00:" + String(Math.floor(cursor + .0001)).padStart(2, "0");
+  $("time").textContent = clockLabel(cursor >= scoreEnd ? Math.round(scoreEnd) : cursor);
+}
+function setBeat(next) {
+  if (next === beatIndicator) return;
+  beatIndicator = next;
+  beatLights.forEach((v,i) => v.classList.toggle("lit",i===next));
 }
 function release() {
   generation++;
@@ -167,9 +223,11 @@ function release() {
   if (stream) stream.getTracks().forEach(track => track.stop());
   if (source) source.disconnect();
   if (analyser) analyser.disconnect();
+  lab.stop();
   if (context && context.state !== "closed") context.close().catch(() => {});
   stream = source = analyser = context = null;
   mode = "idle";
+  intent = null; setBeat(-1);
   updateControls();
 }
 function finish(completed = false) {
@@ -190,10 +248,10 @@ function finish(completed = false) {
   drawRoll();
 }
 function reset() {
-  trace = []; errors = []; cursor = 0; hasCursor = false; previousSample = -1;
+  trace = []; errors = []; cursor = 0; hasCursor = false; previousSample = -1; visiblePage = 0;
   setNote(-1); updateProgress(); showNotice(""); drawRoll();
 }
-function tone(ctx, at, length, hz, volume, type, harmonics = false) {
+function tone(ctx, at, length, hz, volume, type, harmonics = false, output = ctx.destination) {
   const oscillator = ctx.createOscillator(), gain = ctx.createGain();
   if (harmonics) oscillator.setPeriodicWave(ctx.createPeriodicWave(
     new Float32Array(5), new Float32Array([0,1,.29,.12,.05])));
@@ -203,14 +261,37 @@ function tone(ctx, at, length, hz, volume, type, harmonics = false) {
   gain.gain.exponentialRampToValueAtTime(volume, at + .012);
   gain.gain.exponentialRampToValueAtTime(volume * .49, at + length * .63);
   gain.gain.exponentialRampToValueAtTime(.0001, at + length);
-  oscillator.connect(gain); gain.connect(ctx.destination);
+  oscillator.connect(gain); gain.connect(output);
   oscillator.start(at); oscillator.stop(at + length + .005);
   oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
 }
-function sampleVoice(t) {
+function connectAnalysis(ctx, input, name) {
+  analyser = ctx.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0;
+  input.connect(analyser);
+  frame = new Float32Array(analyser.fftSize); spectrum = new Float32Array(analyser.frequencyBinCount);
+  detector = new VoicePitch(ctx.sampleRate, analyser.fftSize);
+  lab.start(ctx, input, name);
+}
+async function letterDemo(ctx) {
+  const key = "abc-" + $("version").value + (register() ? "-low" : "-standard");
+  if (voiceBuffers.has(key)) return voiceBuffers.get(key);
+  const url = window.PITCHROOM_VOICES?.[key] || "audio/" + key + ".wav";
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("字母示范音频未加载。");
+  const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+  voiceBuffers.set(key,buffer);
+  return buffer;
+}
+function sampleAudio(t) {
   analyser.getFloatTimeDomainData(frame);
   analyser.getFloatFrequencyData(spectrum);
   const frequency = detector.estimate(frame, spectrum);
+  lab.capture(frequency);
+  if (mode === "free") {
+    setMeter(frequency ? "正在发声" : "等待发声", "自由开麦 · 观察波形与频谱", frequency);
+    return;
+  }
+  if (mode !== "practice") return;
   const measuredAt = t - Math.min(.026, frame.length / (2 * context.sampleRate));
   if (measuredAt < 0) return;
   const index = noteAt(measuredAt);
@@ -218,7 +299,7 @@ function sampleVoice(t) {
   const midi = frequency ? toMidi(frequency) : null;
   trace.push({time: measuredAt, midi});
   if (midi === null || noteAt(t) !== index) {
-    setMeter("等待发声", "唱出字母或轻轻哼唱");
+    setMeter("等待发声", "唱出歌词或轻轻哼唱");
     return;
   }
   const cents = 100 * (midi - notes[index].midi - register());
@@ -230,32 +311,36 @@ function sampleVoice(t) {
 function tick() {
   if (!context) return;
   const t = context.currentTime - startTime;
-  if (mode === "count" && t < 0) {
+  if (mode === "free") {
+    if (t-previousSample >= .038) { sampleAudio(t); previousSample=t; }
+  } else if (mode === "count" && t < 0) {
     const count = clamp(Math.ceil(-t / beat), 1, 4);
     const text = "预备 · " + count;
+    setBeat(4 - count);
     if ($("transport").textContent !== text) $("transport").textContent = text;
     if ($("reading").textContent !== "预备 " + count) setMeter("预备 " + count, "听起始音，四拍后开唱");
   } else if (t >= 0) {
     if (t >= scoreEnd) { finish(true); return; }
     if (mode === "count") { mode = "practice"; updateControls(); }
     cursor = t; hasCursor = true;
+    setBeat(((Math.floor(t/beat-(library[songId].pickup||0))+4)%4));
     const index = noteAt(t);
     if (index !== active) {
       setNote(index);
       $("transport").textContent = (mode === "practice" ? "跟唱中" : "示范中") + " · " + notes[index].letter;
     }
-    if (mode === "practice" && t - previousSample >= .032) { sampleVoice(t); previousSample = t; }
+    if (t - previousSample >= .035) { sampleAudio(t); previousSample = t; }
     updateProgress(); drawRoll();
   }
   raf = requestAnimationFrame(tick);
 }
 async function begin(kind) {
-  const same = kind === "demo" ? mode === "demo" : ["request","count","practice"].includes(mode);
+  const same = kind === intent;
   if (mode !== "idle") finish();
   if (same) return;
-  reset();
+  reset(); lab.clear();
   const id = ++generation;
-  mode = kind === "demo" ? "demo" : "request"; updateControls();
+  intent = kind; mode = kind === "demo" ? "demo" : "request"; updateControls();
   try {
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) throw new Error("此浏览器不支持网页音频，请用新版 Chrome、Edge 或 Safari 打开。");
@@ -265,9 +350,26 @@ async function begin(kind) {
     if (kind === "demo") {
       await ready;
       if (id !== generation) return;
+      let letters = null;
+      if (songId === "abc") {
+        $("transport").textContent = "加载字母示范";
+        try { letters = await letterDemo(ctx); }
+        catch { if (id === generation) showNotice("字母音频暂不可用，本次使用旋律示范。"); }
+        if (id !== generation) return;
+      }
+      source = ctx.createGain(); source.connect(ctx.destination);
+      connectAnalysis(ctx,source,"示范声");
       startTime = ctx.currentTime + .06;
-      for (const n of notes) tone(ctx, startTime + n.start, n.duration * .92, toHz(n.midi + register()), .25, "sine", true);
-      setMeter("旋律示范", "跟随音条，听每个字母的音高");
+      if (letters) {
+        const player = ctx.createBufferSource();
+        player.buffer = letters; player.connect(source); player.start(startTime);
+      } else {
+        for (const n of notes) {
+          const sustain = songId === "moon" ? .98 : .93;
+          tone(ctx, startTime + n.start, n.duration*sustain, toHz(n.midi + register()), .24, "sine", true, source);
+        }
+      }
+      setMeter(letters ? "字母示范" : "旋律示范", "跟随音条，听每个音的高低");
     } else {
       $("transport").textContent = "等待麦克风授权";
       setMeter("等待授权", "请允许浏览器使用麦克风");
@@ -281,12 +383,14 @@ async function begin(kind) {
         if (generation === id) { finish(); showNotice("麦克风已断开。重新连接后，可再次开始跟唱。"); }
       }, {once:true});
       source = ctx.createMediaStreamSource(input);
-      analyser = ctx.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0;
-      source.connect(analyser);
-      frame = new Float32Array(analyser.fftSize); spectrum = new Float32Array(analyser.frequencyBinCount);
-      detector = new VoicePitch(ctx.sampleRate, analyser.fftSize);
+      connectAnalysis(ctx,source,"麦克风");
+      if (kind === "free") {
+        mode = "free"; startTime = ctx.currentTime;
+        $("target").textContent = "—"; $("target-hz").textContent = "— Hz";
+        $("transport").textContent = "自由开麦"; updateControls(); tick(); return;
+      }
       const countAt = ctx.currentTime + .06;
-      startTime = countAt + 4 * beat;
+      startTime = countAt + (4-(library[songId].pickup||0)) * beat;
       tone(ctx, countAt, beat * .82, toHz(notes[0].midi + register()), .21, "sine", true);
       for (let i = 1; i < 4; i++) tone(ctx, countAt + i * beat, .062, 840, .10, "sine");
       mode = "count"; updateControls();
@@ -303,7 +407,12 @@ async function begin(kind) {
 }
 $("practice").addEventListener("click", () => begin("practice"));
 $("demo").addEventListener("click", () => begin("demo"));
-$("register").addEventListener("change", () => { reset(); setMeter("等待跟唱"); $("transport").textContent = "准备就绪"; });
+$("free-mic").addEventListener("click", () => begin("free"));
+for (const button of document.querySelectorAll("[data-pick]")) {
+  button.addEventListener("click", () => { if (button.dataset.pick !== songId) loadSong(button.dataset.pick); });
+}
+$("version").addEventListener("change", () => loadSong("abc"));
+$("register").addEventListener("change", () => loadSong(songId));
 $("help").addEventListener("click", () => $("guide").showModal());
 $("close-guide").addEventListener("click", () => $("guide").close());
 $("guide").addEventListener("click", e => {
@@ -313,5 +422,5 @@ $("guide").addEventListener("click", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode !== "idle") finish(); });
 window.addEventListener("pagehide", () => { if (mode !== "idle") finish(); });
-new ResizeObserver(() => { drawRoll(); drawDial(); }).observe($("score-title").closest("main"));
-reset(); setMeter("等待跟唱"); updateControls();
+new ResizeObserver(() => { drawRoll(); drawDial(); lab.draw(); }).observe($("score-title").closest("main"));
+loadSong("abc");
