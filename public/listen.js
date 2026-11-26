@@ -5,6 +5,8 @@
   const tracks = [...document.querySelectorAll("[data-track]")];
   let track = tracks[0], room, audioContext, playerSource, analysisFeed;
   let animation, bins, lastFrame, request = 0;
+  const localCopies = new Map();
+  let pendingSeek = null;
   const title = () => "《" + track.querySelector("b").textContent + "》";
   const report = message => { $("track-state").textContent = message + title(); };
 
@@ -12,9 +14,10 @@
     const known = Number.isFinite(audio.duration) && audio.duration > 0;
     seek.disabled = !known;
     seek.max = known ? audio.duration : 0;
-    seek.value = audio.currentTime;
-    seek.setAttribute("aria-valuetext", clockLabel(audio.currentTime));
-    $("track-time").textContent = clockLabel(audio.currentTime);
+    const position = pendingSeek?.time ?? audio.currentTime;
+    seek.value = position;
+    seek.setAttribute("aria-valuetext", clockLabel(position));
+    $("track-time").textContent = clockLabel(position);
     $("track-total").textContent = known ? clockLabel(audio.duration) : "--:--";
   }
   function stopAnalysis() {
@@ -52,9 +55,10 @@
     drawFrame();
   }
   function loadTrack() {
+    cancelSeek();
     const id = track.dataset.track;
     audio.preload = "metadata";
-    audio.src = window.PITCHROOM_TRACKS?.[id] || "audio/tracks/" + id + ".mp3";
+    audio.src = localCopies.get(id) || window.PITCHROOM_TRACKS?.[id] || "audio/tracks/" + id + ".mp3";
     audio.load();
     updateTime();
     play.textContent = "播放";
@@ -126,13 +130,59 @@
     stopAnalysis();
     play.textContent = "重试"; report("无法读取录音，请重试");
   });
-  seek.addEventListener("input", () => {
-    if (Number.isFinite(audio.duration)) audio.currentTime = Number(seek.value);
+  function cancelSeek() {
+    pendingSeek?.controller.abort();
+    pendingSeek = null;
+  }
+  async function seekTo(time) {
+    if (!Number.isFinite(audio.duration)) return;
+    if (pendingSeek) {
+      pendingSeek.time = time;
+      updateTime();
+      return;
+    }
+    if (audio.src.startsWith("blob:") || audio.src.startsWith("data:")) {
+      audio.currentTime = time;
+      updateTime();
+      return;
+    }
+    // Some CDN edges stream a full 200 response to media range requests.
+    // Keep streaming for ordinary playback. On first seek, cache one complete
+    // copy so all subsequent seeks work independently of HTTP range support.
+    const job = {time, controller: new AbortController()};
+    pendingSeek = job;
     updateTime();
-  });
+    report("正在载入所选位置");
+    try {
+      const download = new URL(audio.src);
+      // Use a separate cache entry from the media request, which can stay open
+      // while the browser buffers a long track at playback speed.
+      download.searchParams.set("complete", "1");
+      const response = await fetch(download, {signal: job.controller.signal});
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      if (pendingSeek !== job) return;
+      const resume = !audio.paused;
+      stopAnalysis();
+      const url = URL.createObjectURL(blob);
+      localCopies.set(track.dataset.track, url);
+      audio.src = url;
+      audio.load();
+      audio.currentTime = job.time;
+      pendingSeek = null;
+      if (resume) startPlayback();
+      else report("已定位");
+    } catch {
+      if (pendingSeek !== job) return;
+      pendingSeek = null;
+      updateTime();
+      report("定位失败，可再次拖动");
+    }
+  }
+  seek.addEventListener("input", () => seekTo(Number(seek.value)));
   function changeRoom(next) {
     if (room === next) return;
-    if (room === "listen") pausePlayback();
+    if (room === "listen") { cancelSeek(); pausePlayback(); updateTime(); }
     if (mode !== "idle") finish();
     room = next;
     const listening = room === "listen";
