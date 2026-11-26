@@ -9,7 +9,9 @@
   <script defer src="pitch.js"></script>
   <script defer src="songs.js"></script>
   <script defer src="lab.js"></script>
+  <script defer src="dots.js"></script>
   <script defer src="studio.js"></script>
+  <script defer src="listen.js"></script>
 </head>
 <body data-song="moon">
   <header class="top"><div class="top-inner">
@@ -17,6 +19,7 @@
     <nav class="top-nav" aria-label="页面工具"><a href="#signal-lab">信号观察台</a><button class="help" id="help"><span aria-hidden="true">?</span> 使用指南</button></nav>
   </div></header>
   <main>
+    <nav class="room-nav" id="practice-room" aria-label="音乐模式"><a href="#practice-room" id="practice-link" aria-current="page">跟唱练习</a><a href="#listen" id="listen-link">听歌</a></nav>
     <nav class="shelf" aria-label="练习曲目">
       <button data-pick="moon" aria-pressed="true"><i class="art-mini moon-mini" aria-hidden="true">☾</i><span><b>月亮代表我的心</b><small>抒情歌曲</small></span><i class="selected-mark" aria-hidden="true"></i></button>
       <button data-pick="star" aria-pressed="false"><i class="art-mini star-mini" aria-hidden="true">✦</i><span><b>小星星</b><small>童谣</small></span><i class="selected-mark" aria-hidden="true"></i></button>
@@ -32,6 +35,21 @@
         <button class="secondary" id="demo"><span class="play-icon" aria-hidden="true"></span><span id="demo-label">听示范</span></button>
       </div>
     </section>
+    <section id="listen" class="listen-room" aria-label="听歌播放器" hidden>
+      <div class="track-list" aria-label="听歌曲目">
+        <button type="button" data-track="narcissus" aria-pressed="true"><i class="record-icon flower" aria-hidden="true"></i><span><b>水仙花之死</b><small>吴青峰</small></span></button>
+        <button type="button" data-track="incomparable" aria-pressed="false"><i class="record-icon blue" aria-hidden="true"></i><span><b>无与伦比的美丽</b><small>苏打绿</small></span></button>
+      </div>
+      <div class="listening-controls"><button type="button" class="primary" id="track-play">播放</button><span id="track-time">00:00</span>
+        <input id="track-seek" aria-label="播放进度" type="range" min="0" max="100" value="0" step=".05" disabled><span id="track-total">--:--</span></div>
+      <p id="track-state" role="status">已选《水仙花之死》</p>
+      <audio id="track-audio" preload="none"></audio>
+    </section>
+    <figure class="dot-strip">
+      <figcaption><b>频谱律动</b><span id="dot-input">等待音频</span></figcaption>
+      <div class="dot-screen"><canvas id="dot-spectrum" role="img" aria-label="实时点阵音柱，从左到右由低频至高频，亮点高度表示频带强度"></canvas>
+        <div class="dot-axis" aria-hidden="true"><span>低频</span><span>高频</span></div></div>
+    </figure>
     <div class="notice" id="notice" role="alert" hidden></div>
     <div class="workspace">
       <section class="score panel" aria-labelledby="score-title">
@@ -58,13 +76,16 @@
       <div class="scopes"><figure><figcaption><b>时域波形</b><span>x[n] · 幅值</span></figcaption><canvas id="wave" role="img" aria-label="最近 24 毫秒内，声音幅值随时间变化的波形"></canvas></figure>
         <figure><figcaption><b>幅度频谱</b><span>|X[k]| · dB</span></figcaption><canvas id="fft" role="img" aria-label="0 到 3 千赫的 FFT 幅度谱，虚线标出基频及谐波的预期位置"></canvas></figure></div>
       <div class="lab-data"><label>FFT 点数 <select id="fft-size"><option>2048</option><option selected>4096</option><option>8192</option></select></label>
-        <span>采样率 <b id="fs">—</b></span><span>窗长 <b id="window-ms">—</b></span><span>频点间隔 <b id="bins">—</b></span><span>基频 <b id="f0">—</b></span><span>周期 <b id="period">—</b></span></div>
+        <span>采样率 <b id="fs">—</b></span><span>窗长 <b id="window-ms">—</b></span><span>频点间隔 <b id="bins">—</b></span><span class="voice-metric">基频 <b id="f0">—</b></span><span class="voice-metric">周期 <b id="period">—</b></span></div>
       <p class="lab-note">持续哼一个音，观察波形重复的间隔 T₀。基频 f₀ = 1/T₀，虚线标出 f₀ 及其整数倍的位置。</p>
+      <p class="mix-note" hidden>波形显示左右声道的混合信号。频谱按两个声道的平均功率绘制，包含人声和伴奏。</p>
     </section>
     <p class="hint"><span class="phones" aria-hidden="true">♬</span> 先听一遍旋律，再跟着音条唱。可戴耳机练习，麦克风声音仅在本机分析。</p>
   </main>
   <dialog id="guide"><div class="dialog-head"><h2>使用指南</h2><button id="close-guide" aria-label="关闭使用指南">×</button></div>
-    <ol><li><strong>选曲并听示范</strong><p>两声短提示后开始播放。《月亮代表我的心》用合成中文唱词示范主歌的弱起和附点节奏，《小星星》用乐音演示六句旋律。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
+    <ol><li><strong>选曲并听示范</strong><p>两声短提示后，钢琴奏出旋律，歌词随音符高亮。点阵音柱按频率从低到高排列，亮起的高度随该频带的声音强度变化。</p></li><li><strong>选音区，开始跟唱</strong><p>允许麦克风后，听起始音和预备拍，再跟随游标唱。觉得音高可以先切换到低八度。</p></li><li><strong>看实时音准</strong><p>指针偏左就稍微唱高一点，偏右就稍微唱低一点。误差在 ±25 音分以内显示“音准合适”，100 音分等于一个半音。</p></li><li><strong>观察同一帧声音</strong><p>示范和跟唱都会驱动波形与频谱，也可自由开麦。冻结一帧可对照两幅图。频点间隔等于采样率除以 FFT 点数，加大点数也会延长分析窗。</p></li></ol>
+    <p class="listening-help"><strong>听整首录音</strong>　切到“听歌”，选曲后点播放。拖动进度条可以比较不同段落的频谱。点“冻结一帧”可细看观察台，音乐和点阵音柱会继续。</p>
+    <p class="sample-credit">钢琴采样：<a href="https://github.com/Tonejs/audio/tree/master/salamander">Salamander Grand Piano · Alexander Holm</a>，按 <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> 授权，播放时按音符移调与释音。</p>
   </dialog>
 </body>
 </html>

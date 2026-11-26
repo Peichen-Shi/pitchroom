@@ -23,22 +23,39 @@ class SignalLab {
     if (this.node) this.node.fftSize = size;
     this.wave = new Float32Array(size);
     this.spectrum = new Float32Array(size / 2);
+    if (this.stereo) {
+      for (const channel of this.stereo) channel.fftSize = size;
+      this.mix = new Float32Array(size/2);
+      this.right = new Float32Array(size/2);
+    }
     this.hasFrame = false;
     this.hz = null;
     this.frozen = false;
     this.status();
     this.metrics();
   }
-  start(ctx, input, sourceName) {
+  start(ctx, input, sourceName, stereo=false) {
     this.rate = ctx.sampleRate;
     this.source = sourceName;
     this.node = ctx.createAnalyser();
     this.node.smoothingTimeConstant = 0;
     input.connect(this.node);
+    if (stereo) {
+      this.splitter = ctx.createChannelSplitter(2);
+      input.connect(this.splitter);
+      this.stereo = [0,1].map(index => {
+        const channel = ctx.createAnalyser();
+        channel.smoothingTimeConstant = 0;
+        this.splitter.connect(channel,index);
+        return channel;
+      });
+    }
     this.configure();
   }
   stop() {
     if (this.node) this.node.disconnect();
+    if (this.splitter) this.splitter.disconnect();
+    this.splitter = this.stereo = this.mix = this.right = null;
     this.node = null;
     this.status();
   }
@@ -54,7 +71,8 @@ class SignalLab {
     $("freeze").textContent = this.frozen ? "解除冻结" : "冻结一帧";
     $("fft-size").disabled = this.frozen;
     const activity = this.frozen ? "已冻结" : this.node ? "实时分析" : "最后一帧";
-    $("lab-source").textContent = this.node || this.hasFrame ? this.source + " · " + activity : "等待输入 · 播放示范或打开麦克风";
+    const waiting = document.body.dataset.room === "listen" ? "等待播放录音" : "等待输入 · 播放示范或打开麦克风";
+    $("lab-source").textContent = this.node || this.hasFrame ? this.source + " · " + activity : waiting;
   }
   metrics() {
     $("fs").textContent = this.rate ? (this.rate / 1000) + " kHz" : "—";
@@ -63,10 +81,20 @@ class SignalLab {
     $("f0").textContent = this.hz ? this.hz.toFixed(1) + " Hz" : "—";
     $("period").textContent = this.hz ? (1000 / this.hz).toFixed(2) + " ms" : "—";
   }
-  capture(hz) {
+  readStereoSpectrum() {
+    this.stereo[0].getFloatFrequencyData(this.mix);
+    this.stereo[1].getFloatFrequencyData(this.right);
+    for (let i=0; i<this.mix.length; i++) {
+      const power = (10 ** (this.mix[i]/10) + 10 ** (this.right[i]/10)) * .5;
+      this.mix[i] = 10 * Math.log10(power);
+    }
+    return this.mix;
+  }
+  capture(hz, stereoSpectrum=null) {
     if (!this.node || this.frozen) return;
     this.node.getFloatTimeDomainData(this.wave);
-    this.node.getFloatFrequencyData(this.spectrum);
+    if (stereoSpectrum) this.spectrum.set(stereoSpectrum);
+    else this.node.getFloatFrequencyData(this.spectrum);
     this.hz = hz;
     if (!this.hasFrame) { this.hasFrame = true; this.status(); }
     this.metrics();

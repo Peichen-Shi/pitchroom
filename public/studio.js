@@ -4,7 +4,9 @@ const $ = id => document.getElementById(id);
 let songId = "moon", beat = 0, scoreEnd = 0, notes = [], pages = [], visiblePage = 0;
 let scaleNotes = [], beatIndicator = -1, intent = null;
 const beatLights = [...$("beats").children];
-const voiceBuffers = new Map();
+const pianoSamples = new Map();
+const pianoKeys = ["A2", "Ds3", "A3", "Ds4", "A4"];
+const pianoKey = midi => clamp(Math.round((midi - 45) / 6), 0, pianoKeys.length-1);
 const toHz = midi => 440 * 2 ** ((midi - 69) / 12);
 const toMidi = hz => 69 + 12 * Math.log2(hz / 440);
 function noteName(midi) {
@@ -20,6 +22,7 @@ let generation = 0, context = null, stream = null, source = null, analyser = nul
 let frame, spectrum, detector, raf = 0, startTime = 0, previousSample = -1;
 let trace = [], centsNow = null, errors = [];
 const lab = new SignalLab();
+const dots = new DotSpectrum($("dot-spectrum"));
 function clockLabel(seconds) {
   const whole = Math.floor(seconds + .0001);
   return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
@@ -222,6 +225,7 @@ function release() {
   if (source) source.disconnect();
   if (analyser) analyser.disconnect();
   lab.stop();
+  dots.reset();
   if (context && context.state !== "closed") context.close().catch(() => {});
   stream = source = analyser = context = null;
   mode = "idle";
@@ -269,20 +273,40 @@ function connectAnalysis(ctx, input, name) {
   frame = new Float32Array(analyser.fftSize); spectrum = new Float32Array(analyser.frequencyBinCount);
   detector = new VoicePitch(ctx.sampleRate, analyser.fftSize);
   lab.start(ctx, input, name);
+  dots.start(ctx.sampleRate, analyser.fftSize, name);
 }
-async function moonVocal(ctx) {
-  const key = register() ? "moon-low" : "moon-standard";
-  if (voiceBuffers.has(key)) return voiceBuffers.get(key);
-  const url = window.PITCHROOM_VOICES?.[key] || "audio/" + key + ".wav";
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("唱词示范音频未加载。");
+async function loadPianoKey(ctx, key) {
+  if (pianoSamples.has(key)) return;
+  const name = pianoKeys[key];
+  const response = await fetch(window.PITCHROOM_PIANO?.[name] || "audio/piano/" + name + ".mp3");
+  if (!response.ok) throw new Error("钢琴采样加载失败，请再点一次听示范。");
   const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-  voiceBuffers.set(key,buffer);
-  return buffer;
+  const channel = buffer.getChannelData(0);
+  const length = Math.min(channel.length, Math.round(buffer.sampleRate * .4));
+  let peak = .01, onset = 0;
+  for (let i=0; i<length; i++) peak = Math.max(peak, Math.abs(channel[i]));
+  while (onset < length && Math.abs(channel[onset]) < peak * .015) onset++;
+  pianoSamples.set(key, {buffer, gain: .48 / peak, offset: Math.max(0, onset/buffer.sampleRate - .003)});
+}
+function pianoNote(ctx, output, midi, at, length, velocity=1) {
+  const key = pianoKey(midi), sample = pianoSamples.get(key);
+  const player = ctx.createBufferSource(), envelope = ctx.createGain();
+  player.buffer = sample.buffer;
+  player.playbackRate.value = 2 ** ((midi - (45 + key*6)) / 12);
+  const volume = sample.gain * velocity;
+  const releaseAt = at + length - Math.min(.085, length*.3);
+  envelope.gain.setValueAtTime(0, at);
+  envelope.gain.linearRampToValueAtTime(volume, at+.003);
+  envelope.gain.setValueAtTime(volume, releaseAt);
+  envelope.gain.exponentialRampToValueAtTime(.0001, at+length);
+  player.connect(envelope); envelope.connect(output);
+  player.start(at, sample.offset); player.stop(at+length+.005);
+  player.onended = () => { player.disconnect(); envelope.disconnect(); };
 }
 function sampleAudio(t) {
   analyser.getFloatTimeDomainData(frame);
   analyser.getFloatFrequencyData(spectrum);
+  dots.capture(spectrum, context.currentTime);
   const frequency = detector.estimate(frame, spectrum);
   lab.capture(frequency);
   if (mode === "free") {
@@ -318,6 +342,8 @@ function tick() {
   const t = clock - startTime;
   if (mode === "free") {
     if (t-previousSample >= .038) { sampleAudio(t); previousSample=t; }
+  } else if (mode === "demo" && t < 0) {
+    if (t - previousSample >= .035) { sampleAudio(t); previousSample = t; }
   } else if (mode === "count" && t < 0) {
     const count = clamp(Math.ceil(-t / beat), 1, 4);
     const text = "预备 · " + count;
@@ -355,32 +381,25 @@ async function begin(kind) {
     if (kind === "demo") {
       await ready;
       if (id !== generation) return;
-      let vocal = null;
-      if (songId === "moon") {
-        $("transport").textContent = "加载唱词示范";
-        try { vocal = await moonVocal(ctx); }
-        catch { if (id === generation) showNotice("唱词音频暂不可用，本次使用旋律示范。"); }
-        if (id !== generation) return;
-      }
+      $("transport").textContent = "加载钢琴采样";
+      const shift = register(), cueMidi = notes[0].midi + shift + 12;
+      const keys = new Set([pianoKey(cueMidi), ...notes.map(n => pianoKey(n.midi+shift))]);
+      await Promise.all([...keys].map(key => loadPianoKey(ctx, key)));
+      if (id !== generation) return;
       source = ctx.createGain(); source.connect(ctx.destination);
-      connectAnalysis(ctx,source,"示范声");
+      connectAnalysis(ctx,source,"钢琴示范");
       // Two audible cues open the output path before the short pickup. The first
       // downbeat remains exactly half a beat after the moon song's opening note.
       const cueAt = ctx.currentTime + Math.max(.12, ctx.baseLatency || 0);
       startTime = cueAt + (2 - (library[songId].pickup || 0)) * beat;
-      tone(ctx, cueAt, .105, 760, .13, "sine");
-      tone(ctx, cueAt + beat, .085, 620, .11, "sine");
+      previousSample = -Infinity;
+      pianoNote(ctx, source, cueMidi, cueAt, .105, .32);
+      pianoNote(ctx, source, cueMidi, cueAt+beat, .085, .27);
       $("transport").textContent = "示范预备 · 两声提示";
-      if (vocal) {
-        const player = ctx.createBufferSource();
-        player.buffer = vocal; player.connect(source); player.start(startTime);
-      } else {
-        for (const n of notes) {
-          const sustain = songId === "moon" ? .98 : .93;
-          tone(ctx, startTime + n.start, n.duration*sustain, toHz(n.midi + register()), .24, "sine", true, source);
-        }
+      for (const n of notes) {
+        pianoNote(ctx, source, n.midi + shift, startTime+n.start, n.duration);
       }
-      setMeter(vocal ? "唱词示范" : "旋律示范", "两声提示后，跟随音条听示范");
+      setMeter("钢琴示范", "两声提示后，跟随音条听示范");
     } else {
       $("transport").textContent = "等待麦克风授权";
       setMeter("等待授权", "请允许浏览器使用麦克风");
@@ -432,5 +451,5 @@ $("guide").addEventListener("click", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode !== "idle") finish(); });
 window.addEventListener("pagehide", () => { if (mode !== "idle") finish(); });
-new ResizeObserver(() => { drawRoll(); drawDial(); lab.draw(); }).observe($("score-title").closest("main"));
+new ResizeObserver(() => { drawRoll(); drawDial(); lab.draw(); dots.draw(); }).observe($("score-title").closest("main"));
 loadSong(songId);
