@@ -1,0 +1,96 @@
+body[data-room=game] :is(.shelf,.song,.workspace,.dot-strip,.score,.hint,.top-nav a[href="#signal-lab"]) {
+  display: none;
+}
+
+#game { scroll-margin-top: 135px; }
+.game-room { margin: 24px 0 12px; }
+.game-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+#game-title {
+  margin: 0 0 8px;
+  font-size: clamp(38px, 6vw, 72px);
+  letter-spacing: .08em;
+  line-height: 1.02;
+}
+.game-heading p { color: #375147; font-size: 15px; line-height: 1.55; }
+.game-distance {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 12px;
+  min-width: min(180px, 28%);
+  font-size: 13px;
+  color: #375147;
+}
+.game-distance b, .game-readout b { font: 650 14px var(--mono); }
+.game-distance progress { width: 100%; height: 6px; grid-column: 1 / -1; appearance: none; }
+.game-distance progress::-webkit-progress-bar { background: #afc2b3; border-radius: 5px; }
+.game-distance progress::-webkit-progress-value { background: #327c62; border-radius: 5px; }
+.game-distance progress::-moz-progress-bar { background: #327c62; border-radius: 5px; }
+.game-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(235px, .32fr); gap: 17px; align-items: start; }
+.game-stage {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #334f4d;
+  border-radius: 16px;
+  background: #163842;
+  isolation: isolate;
+}
+#game-canvas { width: 100%; height: clamp(275px, 48vh, 470px); display: block; }
+.game-result {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  width: fit-content;
+  max-width: calc(100% - 28px);
+  pointer-events: none;
+  display: grid;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid #7499977c;
+  border-radius: 9px;
+  background: #112d36ed;
+  color: #fff4d6;
+}
+.game-result b { font-size: 16px; }
+.game-result span { color: #d1e0d2; font-size: 12px; line-height: 1.55; }
+.game-actions, .game-touch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.game-actions { margin: 11px 0 6px; }
+.game-actions button { white-space: nowrap; flex: 0 0 auto; }
+.game-touch button { touch-action: none; user-select: none; }
+.game-touch button[aria-pressed="true"] { background: #d8e8d8; border-color: #54836c; }
+.game-status { color: #375147; font-size: 13px; min-height: 1.5em; line-height: 1.5; }
+.game-signal { padding: 16px; }
+.game-signal h2 { font-size: 19px; margin-bottom: 13px; }
+.game-readout { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.game-readout b { white-space: nowrap; }
+.game-level { position: relative; height: 11px; border-radius: 5px; margin-top: 10px; background: #e0e7d7; }
+.game-level i { display: block; position: absolute; top: 0; height: 100%; }
+#game-fill {
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #64ac88, #e0ad56);
+}
+#game-walk-line, #game-jump-line { width: 2px; background: #2c5145; }
+#game-jump-line { background: #bc662b; }
+.game-thresholds { display: flex; justify-content: space-between; padding-top: 4px; font-size: 12px; color: #496257; }
+#game-envelope { display: block; width: 100%; height: 115px; margin: 13px 0; border-radius: 9px; background: #173741; }
+.game-gain { display: flex; gap: 9px; align-items: center; font-size: 13px; white-space: nowrap; }
+.game-gain input { min-width: 54px; flex: 1; accent-color: #3c856c; }
+.game-signal p { font-size: 12px; margin-top: 9px; color: #496257; line-height: 1.65; }
+
+@media (max-width: 760px) {
+  .game-room { margin-top: 15px; }
+  .game-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .game-heading { align-items: start; gap: 12px; margin-bottom: 13px; }
+  #game-title { font-size: clamp(30px, 7.6vw, 49px); }
+  .game-heading p { font-size: 13px; }
+  .game-distance { font-size: 11px; gap: 4px; padding-top: 4px; min-width: 90px; }
+  .game-distance b { font-size: 12px; }
+  #game-canvas { height: clamp(260px, 38svh, 350px); }
+  .game-result { top: 10px; left: 10px; padding: 7px 9px; }
+  .game-signal { padding: 13px; }
+  #game-envelope { height: 90px; margin: 9px 0; }
+  .game-actions button { font-size: 14px; padding-inline: 12px; }
+}

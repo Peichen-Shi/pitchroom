@@ -183,13 +183,15 @@
   function changeRoom(next) {
     if (room === next) return;
     if (room === "listen") { cancelSeek(); pausePlayback(); updateTime(); }
+    if (room === "game") voiceGame.leave();
     if (mode !== "idle") finish();
     room = next;
-    const listening = room === "listen";
+    const listening = room === "listen", gaming = room === "game";
     document.body.dataset.room = room;
     $("listen").hidden = !listening;
+    $("game").hidden = !gaming;
     document.querySelector(".mix-note").hidden = !listening;
-    for (const [link, selected] of [[$("listen-link"), listening], [$("practice-link"), !listening]]) {
+    for (const [link, selected] of [[$("listen-link"), listening], [$("game-link"), gaming], [$("practice-link"), room === "practice"]]) {
       if (selected) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
@@ -197,13 +199,22 @@
       lab.clear(); dots.reset(); showNotice("");
       document.title = "听歌 · Pitchroom 音准练习室";
       if (!audio.hasAttribute("src")) loadTrack();
+    } else if (gaming) {
+      showNotice("");
+      document.title = "回声跃岛 · Pitchroom";
+      voiceGame.enter();
     } else {
       loadSong(songId);
     }
   }
+  function roomFromHash() {
+    if (location.hash === "#listen") return "listen";
+    if (location.hash === "#game") return "game";
+    return "practice";
+  }
   window.addEventListener("hashchange", () => {
-    if (location.hash !== "#signal-lab") changeRoom(location.hash === "#listen" ? "listen" : "practice");
+    if (location.hash !== "#signal-lab") changeRoom(roomFromHash());
   });
   window.addEventListener("pagehide", () => { if (room === "listen") pausePlayback(); });
-  changeRoom(location.hash === "#listen" ? "listen" : "practice");
+  changeRoom(roomFromHash());
 })();
